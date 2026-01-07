@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hardware Master - Universal Edition</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/drag-drop-polyfill/0.0.8/drag-drop-polyfill.min.js"></script>
+
+    <style>
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            margin: 0; padding: 10px; 
+            display: flex; align-items: center; justify-content: center; min-height: 100vh;
+            background: url('https://images.unsplash.com/photo-1623058861053-9097955543be?q=80&w=2000&auto=format&fit=crop') center/cover fixed;
+            touch-action: none; /* Helps with mobile dragging */
+        }
+
+        .container { 
+            max-width: 900px; width: 95%; background: rgba(255, 255, 255, 0.95); 
+            padding: 15px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 3px solid #b03a2e;
+        }
+        
+        h1 { color: #b03a2e; margin: 5px 0; text-align: center; font-size: 22px; }
+        #score-board { font-size: 20px; font-weight: bold; color: #d35400; text-align: center; }
+
+        .game-grid { display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; }
+        .column { flex: 1; min-width: 280px; background: rgba(0,0,0,0.03); padding: 10px; border-radius: 12px; border: 1px solid #ddd; }
+        
+        .device-name { 
+            background: #ffcc00; padding: 12px; margin: 8px auto; 
+            border: 2px solid #e6b800; border-radius: 8px; cursor: grab;
+            font-weight: bold; font-size: 14px; width: 85%; text-align: center;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.1); 
+            user-select: none; -webkit-user-drag: element;
+        }
+
+        .picture-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .device-box { 
+            height: 75px; background: white; border: 2px dashed #999; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-size: 28px; border-radius: 10px; transition: 0.2s;
+        }
+        
+        .correct { background: #d4edda !important; border: 2px solid #28a745 !important; color: #155724; font-size: 11px !important; }
+        .locked-wrong { background: #f8d7da !important; border: 2px solid #dc3545 !important; color: #721c24; font-size: 11px !important; }
+        
+        #final-screen { 
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: white; padding: 30px; border-radius: 20px; border: 5px solid #b03a2e; z-index: 9999; text-align: center; width: 70%;
+        }
+        button { padding: 12px 20px; background: #b03a2e; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🖥️ Universal Hardware Exam</h1>
+        <div id="score-board">Score: <span id="marks">0</span> / 10</div>
+        <p style="text-align:center; color: #cc0000; font-weight: bold; font-size: 13px;">Match the name to the picture! ONE CHANCE!</p>
+
+        <div class="game-grid">
+            <div class="column">
+                <h3 style="text-align:center; font-size: 16px;">Drag Names</h3>
+                <div id="names-container">
+                    <div class="device-name" draggable="true" id="mon">Monitor</div>
+                    <div class="device-name" draggable="true" id="key">Keyboard</div>
+                    <div class="device-name" draggable="true" id="mou">Mouse</div>
+                    <div class="device-name" draggable="true" id="cpu">CPU</div>
+                    <div class="device-name" draggable="true" id="pri">Printer</div>
+                    <div class="device-name" draggable="true" id="spe">Speaker</div>
+                    <div class="device-name" draggable="true" id="web">Webcam</div>
+                    <div class="device-name" draggable="true" id="hed">Headphones</div>
+                    <div class="device-name" draggable="true" id="thu">Thumb Drive</div>
+                    <div class="device-name" draggable="true" id="ups">UPS</div>
+                </div>
+            </div>
+
+            <div class="column">
+                <h3 style="text-align:center; font-size: 16px;">Drop Pictures</h3>
+                <div class="picture-grid">
+                    <div class="device-box" data-match="mon">🖥️</div>
+                    <div class="device-box" data-match="key">⌨️</div>
+                    <div class="device-box" data-match="mou">🖱️</div>
+                    <div class="device-box" data-match="cpu">🔳</div>
+                    <div class="device-box" data-match="pri">🖨️</div>
+                    <div class="device-box" data-match="spe">🔊</div>
+                    <div class="device-box" data-match="web">📷</div>
+                    <div class="device-box" data-match="hed">🎧</div>
+                    <div class="device-box" data-match="thu">💾</div>
+                    <div class="device-box" data-match="ups">🔋</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="final-screen">
+        <h2 id="res-text"></h2>
+        <h3 id="res-score"></h3>
+        <button onclick="window.location.reload()">Start Over</button>
+    </div>
+
+<script>
+    let marks = 0, finished = 0, audioCtx;
+
+    // Fixed Audio for Safari/Chrome
+    function unlockAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playSound(freq, type) {
+        unlockAudio();
+        let osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.5);
+        osc.stop(audioCtx.currentTime + 0.5);
+    }
+
+    document.querySelectorAll('.device-name').forEach(item => {
+        item.addEventListener('dragstart', (e) => {
+            unlockAudio();
+            e.dataTransfer.setData('text', e.target.id);
+        });
+    });
+
+    document.querySelectorAll('.device-box').forEach(slot => {
+        slot.addEventListener('dragover', (e) => e.preventDefault());
+        slot.addEventListener('drop', (e) => {
+            e.preventDefault();
+            unlockAudio();
+            if (slot.getAttribute('data-used') === 'true') return;
+
+            let data = e.dataTransfer.getData('text');
+            let target = slot.getAttribute('data-match');
+            let el = document.getElementById(data);
+
+            if (!el) return;
+
+            slot.setAttribute('data-used', 'true');
+            finished++;
+
+            if (data === target) {
+                marks++;
+                playSound(880, 'sine');
+                slot.classList.add('correct');
+                slot.innerHTML = "✅<br>CORRECT";
+                el.style.visibility = 'hidden';
+            } else {
+                playSound(120, 'sawtooth');
+                slot.classList.add('locked-wrong');
+                slot.innerHTML = "❌<br>Locked";
+                el.style.opacity = "0.2";
+                el.style.textDecoration = "line-through";
+                el.setAttribute('draggable', 'false');
+            }
+            document.getElementById('marks').innerText = marks;
+            if (finished === 10) setTimeout(showResults, 700);
+        });
+    });
+
+    function showResults() {
+        document.getElementById('final-screen').style.display = 'block';
+        document.getElementById('res-score').innerText = "Score: " + marks + " / 10";
+        let resText = document.getElementById('res-text');
+        resText.innerText = marks >= 5 ? "🌟 EXCELLENT! 🌟" : "📉 KEEP STUDYING! 📉";
+        resText.style.color = marks >= 5 ? "green" : "red";
+    }
+</script>
+</body>
+</html>
